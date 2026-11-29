@@ -2,6 +2,6 @@
 
 rec {
   command = text: "zsh-defer -m -p -r ${text}";
-  source = file: command "source ${lib.escapeShellArg (toString file)}";
+  source = file: command "source ${lib.escapeShellArg "${file}"}";
   native = name: "# @home-manager-deferred:${name}@";
 }

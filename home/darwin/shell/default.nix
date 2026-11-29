@@ -11,7 +11,7 @@
   # Ghostty のタブ・ウィンドウ操作
   programs.zsh.initContent = lib.mkIf config.programs.zsh.enable (
     lib.mkOrder 1020 ''
-      zsh-defer -m -p -r source ${lib.escapeShellArg (toString ./ghostty.zsh)}
+      zsh-defer -m -p -r source ${lib.escapeShellArg "${./ghostty.zsh}"}
     ''
   );
 }
