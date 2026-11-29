@@ -1,0 +1,42 @@
+name: Update packages
+
+on:
+  schedule:
+    # 毎日 06:43 JST。
+    - cron: '43 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-packages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Update versions and source hashes and build packages
+        run: nix shell --inputs-from . nixpkgs#nix-update nixpkgs#jq nixpkgs#binutils nixpkgs#gnused --command bash ci/update-packages.sh
+      - name: Create or update pull request
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
+        with:
+          branch: automation/update-packages
+          commit-message: 'chore(deps): update package versions and hashes'
+          title: 'chore(deps): update package versions and hashes'
+          body: |
+            Check the latest releases and refresh source hashes for packages/.
+            All resulting packages were built successfully before creating this PR.
+          add-paths: packages/
