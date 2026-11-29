@@ -5,6 +5,7 @@
     enable = true;
     user = username;
     autoMigrate = true; # 既存のHomebrewをnix-homebrew管理へ移行する。
+    extraEnv.HOMEBREW_NO_ANALYTICS = "1";
     trust.casks = [
       "stablyai/orca/orca"
       "steipete/tap/codexbar"
