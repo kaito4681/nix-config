@@ -9,6 +9,7 @@
   imports = [
     ./ssh.nix
     ./shell
+    ../../modules/gwscli.nix
   ];
 
   home.username = username;
@@ -99,6 +100,7 @@
       ]
     );
 
+  programs.gwscli.enable = true;
   programs.vim.enable = true;
   programs.neovim.enable = true;
   programs.neovim.defaultEditor = true;

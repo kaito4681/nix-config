@@ -80,10 +80,25 @@
         nixpkgsDarwin = nixpkgs-darwin;
       };
 
-      # 初回適用に使う Home Manager コマンド
+      # 初回適用に使う Home Manager コマンドと packages/<name>.nix の自前パッケージ
       packages = forEachSystem (
         system:
-        {
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
+          localPackages = nixpkgs.lib.mapAttrs' (
+            file: _:
+            nixpkgs.lib.nameValuePair (nixpkgs.lib.removeSuffix ".nix" file) (
+              pkgs.callPackage ./packages/${file} { }
+            )
+          ) (builtins.readDir ./packages);
+        in
+        nixpkgs.lib.filterAttrs (
+          _: package: nixpkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform package
+        ) localPackages
+        // {
           home-manager = home-manager.packages.${system}.home-manager;
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
