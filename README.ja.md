@@ -53,6 +53,14 @@ sudo systemctl restart tailscaled-set.service
 [Tailscale 管理コンソール](https://console.tailscale.com/admin/machines) で、
 advertise されたルートと exit node を承認してください。
 
+lab では Orca のサーバ (`orca-serve.service`) が常駐し、Tailscale 経由で直接つなげます。
+スマホの Orca アプリをペアリングするには、lab で次を実行して QR コードを読み取ります。
+スマホも同じ tailnet に参加している必要があります。
+
+```bash
+orca-pair-mobile
+```
+
 NixOS では、Docker 用の環境変数を読み直します。
 
 ```bash
