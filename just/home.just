@@ -1,7 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set working-directory := ".."
 
-default_host := if os() == "macos" { "darwin" } else { "linux" }
+default_host := if os() == "macos" { "darwin" } else if `uname -n` == "lab" { "lab" } else { "linux" }
 
 # Home Manager のコマンド一覧
 default:
