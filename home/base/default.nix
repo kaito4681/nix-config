@@ -7,6 +7,7 @@
 
 {
   imports = [
+    ./fonts.nix
     ./ssh.nix
     ./shell
     ../../modules/gwscli.nix
@@ -97,6 +98,9 @@
         xdg-utils
         wl-clipboard
         xclip
+
+        # オフィス (macOS は Homebrew cask で入れる)
+        libreoffice
       ]
     );
 
