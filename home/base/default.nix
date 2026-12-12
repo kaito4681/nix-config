@@ -98,6 +98,7 @@
         xdg-utils
         wl-clipboard
         xclip
+        drawio-headless
 
         # オフィス (macOS は Homebrew cask で入れる)
         libreoffice
