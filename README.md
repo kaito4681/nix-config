@@ -55,6 +55,14 @@ sudo systemctl restart tailscaled-set.service
 Approve the advertised routes and exit node in the
 [Tailscale admin console](https://console.tailscale.com/admin/machines).
 
+On lab, an Orca server (`orca-serve.service`) runs in the background and is reachable directly over Tailscale.
+To pair the Orca mobile app, run this on lab and scan the QR code.
+The phone must be on the same tailnet.
+
+```bash
+orca-pair-mobile
+```
+
 On NixOS, reload environment variables for Docker:
 
 ```bash
