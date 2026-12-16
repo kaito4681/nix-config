@@ -29,7 +29,10 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
       - name: Update versions and source hashes and build packages
-        run: nix shell --inputs-from . nixpkgs#nix-update nixpkgs#jq nixpkgs#binutils nixpkgs#gnused --command bash ci/update-packages.sh
+        # nix-update 1.16 は Nix 2.35 で --flake が壊れる (nix flake metadata が
+        # ソースをストアにコピーしなくなった) ため，1.17 以降を含む nixpkgs から取る．
+        # flake.lock の nixpkgs が 1.17 以降になったら nixpkgs#nix-update に戻してよい．
+        run: nix shell --inputs-from . github:NixOS/nixpkgs/39b5f66b5e5b20ccd09f8bb68dfb44126068fe94#nix-update nixpkgs#jq nixpkgs#binutils nixpkgs#gnused --command bash ci/update-packages.sh
       - name: Create or update pull request
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
         with:
