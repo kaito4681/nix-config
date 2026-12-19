@@ -13,6 +13,7 @@
     ./finder.nix
     ./homebrew.nix
     ./mas.nix
+    ./printing.nix
     ./tailscale.nix
   ];
 
