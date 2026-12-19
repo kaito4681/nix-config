@@ -38,7 +38,6 @@
       "claude-code"
       "stablyai/orca/orca"
       "steipete/tap/codexbar"
-      "t3-code"
 
       # ターミナル・開発
       "ghostty@tip"
