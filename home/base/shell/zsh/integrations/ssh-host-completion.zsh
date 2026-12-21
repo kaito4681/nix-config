@@ -57,13 +57,21 @@ _ssh_hosts() {
 
 __ssh_uri_escape_path() {
     emulate -L zsh
+    # バイト単位で扱い、UTF-8 の文字もバイトごとにエンコードする。
+    local LC_ALL=C
 
-    local path="$1"
-    path="${path//\%/%25}"
-    path="${path// /%20}"
-    path="${path//\#/%23}"
-    path="${path//\?/%3F}"
-    print -r -- "$path"
+    # 区切りの / と英数字・記号の一部 (-._~) 以外をパーセントエンコードする。
+    local input="$1" char out=""
+    local -i i
+    for (( i = 1; i <= ${#input}; i++ )); do
+        char="${input[i]}"
+        if [[ "$char" == [A-Za-z0-9/._~-] ]]; then
+            out+="$char"
+        else
+            out+="$(printf '%%%02X' "'$char")"
+        fi
+    done
+    print -r -- "$out"
 }
 
 __ssh_remote_home() {
@@ -80,16 +88,12 @@ __ssh_vscode_remote_command() {
     emulate -L zsh
 
     local host="$1"
-    local path="$2"
-    local help
+    local encoded
 
-    help="$(code --help 2>/dev/null)"
-    if [[ "$help" == *"--remote"* ]]; then
-        print -r -- "code --remote ${(q)${:-ssh-remote+$host}} ${(q)path}"
-    else
-        path="$(__ssh_uri_escape_path "$path")"
-        print -r -- "code --folder-uri ${(q)${:-vscode-remote://ssh-remote+$host$path}}"
-    fi
+    # --remote ではリモートのパスを確かめられず、最後の要素にドットがあると
+    # ファイルとみなされて空のウィンドウが開くため、常にフォルダの URI で開く。
+    encoded="$(__ssh_uri_escape_path "$2")"
+    print -r -- "code --folder-uri ${(q)${:-vscode-remote://ssh-remote+$host$encoded}}"
 }
 
 __ssh_fzf_select_host() {
