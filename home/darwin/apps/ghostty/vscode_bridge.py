@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.parse import quote
 
 
 SSH = "/usr/bin/ssh"
@@ -91,11 +92,16 @@ def open_code(host, path):
     executable = shutil.which("code")
     if not executable:
         raise ValueError("code CLI not found in PATH")
-    args = [executable]
-    if host is not None:
-        args += ["--remote", "ssh-remote+" + host]
+    if host is None:
+        args = [executable, "--", path]
+    else:
+        # --remote ではリモートのパスを確かめられず、最後の要素にドットがあると
+        # ファイルとみなされて空のウィンドウが開く。フォルダとして URI で渡す。
+        # 各要素をパーセントエンコードし、区切りの / だけ残す。
+        args = [executable, "--folder-uri",
+                "vscode-remote://ssh-remote+" + host + quote(path, safe="/")]
     # 受け取ったデータをシェルに埋め込んだり、追加の CLI フラグとして受け付けたりしない。
-    subprocess.run(args + ["--", path], check=True, timeout=15,
+    subprocess.run(args, check=True, timeout=15,
                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
 

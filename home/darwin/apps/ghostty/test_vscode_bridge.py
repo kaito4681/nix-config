@@ -41,14 +41,35 @@ class BridgeTests(unittest.TestCase):
             self.request(b"x" * (bridge.MAX_REQUEST + 1))
         self.assertEqual(self.request(b'{"token":"secret","path":"/tmp"}\n'), "/tmp")
 
-    def test_received_path_is_one_literal_argument(self):
-        path = "/tmp/a ' $(touch /tmp/should-never-exist); -x"
+    def opened_args(self, host, path):
         with patch.object(bridge.shutil, "which", return_value="/bin/code"), \
                 patch.object(bridge.subprocess, "run") as run:
-            bridge.open_code("my-server", path)
-        self.assertEqual(run.call_args.args[0],
-                         ["/bin/code", "--remote", "ssh-remote+my-server", "--", path])
+            bridge.open_code(host, path)
         self.assertNotIn("shell", run.call_args.kwargs)
+        return run.call_args.args[0]
+
+    def test_received_path_is_one_literal_argument(self):
+        path = "/tmp/a ' $(touch /tmp/should-never-exist); -x"
+        self.assertEqual(self.opened_args(None, path), ["/bin/code", "--", path])
+        self.assertEqual(self.opened_args("my-server", path),
+                         ["/bin/code", "--folder-uri",
+                          "vscode-remote://ssh-remote+my-server/tmp/a%20%27%20%24%28touch%20"
+                          "/tmp/should-never-exist%29%3B%20-x"])
+
+    def test_remote_path_is_opened_as_folder_uri(self):
+        prefix = "vscode-remote://ssh-remote+100.109.145.96"
+        cases = [("/home/kaito/ghq/github.com/kaito4681/haselab-server-config.feat-update-all",
+                  "/home/kaito/ghq/github.com/kaito4681/haselab-server-config.feat-update-all"),
+                 ("/home/kaito/my project", "/home/kaito/my%20project"),
+                 ("/home/kaito/研究", "/home/kaito/%E7%A0%94%E7%A9%B6"),
+                 ("/srv/a#b", "/srv/a%23b"),
+                 ("/srv/100%done", "/srv/100%25done"),
+                 ("/srv/what?x=1", "/srv/what%3Fx%3D1"),
+                 ("/", "/")]
+        for path, encoded in cases:
+            with self.subTest(path=path):
+                self.assertEqual(self.opened_args("100.109.145.96", path),
+                                 ["/bin/code", "--folder-uri", prefix + encoded])
 
     def test_ssh_option_parser(self):
         cases = [(["server"], (0, True)),

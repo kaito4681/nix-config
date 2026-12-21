@@ -176,7 +176,7 @@ __ghq_search() {
         if [[ "$key_pressed" == "alt-enter" ]]; then
             # VS Code Remote で開く
             echo "Opening in VS Code Remote..."
-            code --folder-uri "vscode-remote://ssh-remote+$host$repo"
+            code --folder-uri "vscode-remote://ssh-remote+$host$(__ssh_uri_escape_path "$repo")"
         else
             # SSH で接続
             echo "Connecting to $host..."
