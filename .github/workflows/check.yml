@@ -5,7 +5,8 @@ on:
     branches: [main]
   pull_request:
   # bot (GITHUB_TOKEN) の auto-merge では main への push で wf が起動しないため，
-  # 毎日 main をビルドし，検証と Cachix への書き込みを main の実際の中身で行う。
+  # bot がマージした main を毎日拾ってビルドし，Cachix に書き込む。
+  # main の今のコミットがすでにビルド済みなら何もしない (changed ジョブ)。
   # 09:17 JST: Dependabot (04:37) と update-packages (06:43) のマージ後。
   schedule:
     - cron: '17 0 * * *'
@@ -15,7 +16,32 @@ permissions:
   contents: read
 
 jobs:
+  # 定期実行のときだけ，main の今のコミットで成功した実行があるかを見る。
+  changed:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&status=success&head_sha=$GITHUB_SHA" --jq .total_count)
+          if [[ $built == 0 ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$GITHUB_SHA is already built; skipping."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
   evaluate:
+    needs: changed
+    # changed は定期実行以外では skipped になる。
+    if: ${{ !cancelled() && (needs.changed.result == 'skipped' || needs.changed.outputs.build == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -44,6 +70,8 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   build:
     needs: evaluate
+    # 既定の条件だと，上流の changed が skipped のときに巻き込まれて skipped になる。
+    if: ${{ !cancelled() && needs.evaluate.result == 'success' }}
     name: Build ${{ matrix.kind }}/${{ matrix.name }} (${{ matrix.system }})
     strategy:
       fail-fast: false
@@ -75,7 +103,8 @@ jobs:
   result:
     name: Nix checks result
     needs: [evaluate, build]
-    if: always()
+    # 定期実行で何もビルドしなかったときだけ省く。それ以外は skipped も失敗として扱う。
+    if: ${{ always() && (github.event_name != 'schedule' || needs.evaluate.result != 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
