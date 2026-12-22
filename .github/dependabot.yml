@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # 毎日 日本時間 午前4:37 に flake.lock を更新する PR を出す。
+  # 自動マージは .github/workflows/dependabot-auto-merge.yml。
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: daily
+      time: '04:37'
+      timezone: Asia/Tokyo
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      flake-inputs:
+        patterns: ['*']
