@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # flake.lock の全 input を毎日 1 本の PR にまとめて更新する。
+  # 毎日 日本時間 午前4:37 に flake.lock を更新する PR を出す。
   # 自動マージは .github/workflows/dependabot-auto-merge.yml。
   - package-ecosystem: nix
     directory: /
