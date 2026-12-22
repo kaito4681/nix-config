@@ -56,12 +56,14 @@ Approve the advertised routes and exit node in the
 [Tailscale admin console](https://console.tailscale.com/admin/machines).
 
 On lab, an Orca server (`orca-serve.service`) runs in the background and is reachable directly over Tailscale.
-To pair the Orca mobile app, run this on lab and scan the QR code.
-The phone must be on the same tailnet.
+Connect the Orca desktop app on the Mac to it instead of over SSH: run `orca-pair-desktop` on lab and add the link under
+Settings → Remote Orca Servers → Add Server.
+To pair the Orca mobile app, run `orca-pair-mobile` on lab and scan the QR code.
+Both devices must be on the same tailnet.
 
-```bash
-orca-pair-mobile
-```
+If the Mac's Orca has started its own Orca on lab over SSH, stop it with `orca-server-takeover`;
+the background server then starts in its place.
+`orca-reopen-chats` reopens every closed chat as a tab (`--dry-run` only lists them).
 
 On NixOS, reload environment variables for Docker:
 

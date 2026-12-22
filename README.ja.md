@@ -54,12 +54,14 @@ sudo systemctl restart tailscaled-set.service
 advertise されたルートと exit node を承認してください。
 
 lab では Orca のサーバ (`orca-serve.service`) が常駐し、Tailscale 経由で直接つなげます。
-スマホの Orca アプリをペアリングするには、lab で次を実行して QR コードを読み取ります。
-スマホも同じ tailnet に参加している必要があります。
+Mac の Orca からは SSH ではなく、lab で `orca-pair-desktop` を実行して出たリンクを
+Settings → Remote Orca Servers → Add Server に登録してつなぎます。
+スマホの Orca アプリは、lab で `orca-pair-mobile` を実行して出た QR コードを読み取ります。
+どちらも同じ tailnet に参加している必要があります。
 
-```bash
-orca-pair-mobile
-```
+Mac の Orca が SSH 接続で lab に Orca を起動してしまった場合は、
+`orca-server-takeover` で止めると常駐サーバが代わりに起動します。
+閉じたチャットは `orca-reopen-chats` ですべてタブとして開き直せます (`--dry-run` で一覧だけ表示)。
 
 NixOS では、Docker 用の環境変数を読み直します。
 
