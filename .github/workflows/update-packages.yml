@@ -52,7 +52,7 @@ jobs:
           delete-branch: true
 
   # この wf (github-actions[bot]) が作った PR だけ auto-merge を有効にし，
-  # 必須チェック (check.yml) を PR のブランチで走らせる。
+  # 必須チェック (check.yml, lint.yml) を PR のブランチで走らせる。
   auto-merge:
     needs: update
     if: needs.update.outputs.sha != ''

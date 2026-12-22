@@ -5,7 +5,7 @@
 # のものでなければ，人の手が入ったとみなして何もしない．
 #
 # GITHUB_TOKEN で作った PR では pull_request の wf が起動しないため，
-# check.yml を PR のブランチに対して workflow_dispatch で起動し，
+# check.yml と lint.yml を PR のブランチに対して workflow_dispatch で起動し，
 # 必須チェックの結果を PR の head コミットに付ける．
 #
 # Usage: ci/merge-bot-pr.sh <PR number> <branch> <head SHA>
@@ -43,4 +43,6 @@ fi
 
 # 必須チェックが通ったら，このコミットのままのときだけマージされる．
 gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$sha"
-gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+for workflow in check.yml lint.yml; do
+  gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$branch"
+done
