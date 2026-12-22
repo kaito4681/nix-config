@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# 自動更新ワークフローが作った PR だけを squash マージする．
+# 自動更新ワークフローが作った PR だけ GitHub の auto-merge を有効にし，
+# 必須チェックを走らせる．
 # PR の作成者，ブランチ，全コミットの author/committer が github-actions[bot]
-# のものでなければ，人の手が入ったとみなしてマージしない．
+# のものでなければ，人の手が入ったとみなして何もしない．
 #
-# Usage: ci/merge-bot-pr.sh <PR number> <branch> <checked head SHA>
+# GITHUB_TOKEN で作った PR では pull_request の wf が起動しないため，
+# check.yml を PR のブランチに対して workflow_dispatch で起動し，
+# 必須チェックの結果を PR の head コミットに付ける．
+#
+# Usage: ci/merge-bot-pr.sh <PR number> <branch> <head SHA>
 # GH_TOKEN と GITHUB_REPOSITORY が必要．
 set -euo pipefail
 
@@ -36,5 +41,6 @@ if [[ -n $others ]]; then
   exit 1
 fi
 
-# 検証したコミットのままのときだけマージする．
-gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$sha"
+# 必須チェックが通ったら，このコミットのままのときだけマージされる．
+gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$sha"
+gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"

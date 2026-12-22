@@ -75,3 +75,17 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: nix build --no-link --print-build-logs --no-update-lock-file "path:.#$TARGET"
+
+  # ブランチ保護の必須チェック。build のジョブ名は構成ごとに変わるため，
+  # 名前の固定されたこのジョブで全体の結果をまとめる。
+  result:
+    name: Nix checks result
+    needs: [other, evaluate, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(. == "success")' <<<"$RESULTS"

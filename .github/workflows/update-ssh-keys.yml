@@ -18,11 +18,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: write
       pull-requests: write
-    outputs:
-      changed: ${{ steps.keys.outputs.changed }}
-      sha: ${{ steps.pr.outputs.pull-request-head-sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -44,12 +42,11 @@ jobs:
           title: 'chore(ssh): update GitHub public keys'
           body-path: ${{ steps.keys.outputs.body-path }}
           add-paths: settings.nix
-
-  # GITHUB_TOKEN で作成した PR のイベント発火に依存せず、更新内容を検証する。
-  check-updated-keys:
-    needs: update
-    if: needs.update.outputs.changed == 'true' && needs.update.outputs.sha != ''
-    uses: ./.github/workflows/check.yml
-    secrets: inherit
-    with:
-      ref: ${{ needs.update.outputs.sha }}
+      # GITHUB_TOKEN で作成した PR では pull_request の wf が起動しないため，
+      # 必須チェック (check.yml) を PR のブランチで起動して head コミットに結果を付ける。
+      # 鍵はログイン権限そのものなので自動マージはしない。
+      - name: Run the required checks on the pull request
+        if: steps.pr.outputs.pull-request-head-sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml --repo "$GITHUB_REPOSITORY" --ref automation/update-ssh-keys

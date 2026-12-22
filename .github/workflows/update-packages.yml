@@ -46,25 +46,20 @@ jobs:
           body: |
             Check the latest releases and refresh source hashes for packages/.
             All resulting packages were built successfully before creating this PR.
-            This PR is merged automatically once the Nix checks pass on its head commit.
+            This PR is merged automatically once the required Nix checks pass.
           add-paths: packages/
           # 変更がなくなったら PR を閉じてブランチを消す。
           delete-branch: true
 
-  # GITHUB_TOKEN で作成した PR のイベント発火に依存せず、更新内容を検証する。
-  check:
+  # この wf (github-actions[bot]) が作った PR だけ auto-merge を有効にし，
+  # 必須チェック (check.yml) を PR のブランチで走らせる。
+  auto-merge:
     needs: update
     if: needs.update.outputs.sha != ''
-    uses: ./.github/workflows/check.yml
-    secrets: inherit
-    with:
-      ref: ${{ needs.update.outputs.sha }}
-
-  merge:
-    needs: [update, check]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -72,8 +67,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      # この wf (github-actions[bot]) が作った PR で，検証したコミットのままのときだけマージする。
-      - name: Merge the checked pull request
+      - name: Enable auto-merge and run the required checks
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.update.outputs.number }}
