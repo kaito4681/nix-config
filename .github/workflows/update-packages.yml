@@ -20,6 +20,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      number: ${{ steps.pr.outputs.pull-request-number }}
+      sha: ${{ steps.pr.outputs.pull-request-head-sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,12 +34,44 @@ jobs:
       - name: Update versions and source hashes and build packages
         run: nix shell --inputs-from . nixpkgs#nix-update nixpkgs#jq nixpkgs#binutils nixpkgs#gnused --command bash ci/update-packages.sh
       - name: Create or update pull request
+        id: pr
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
         with:
           branch: automation/update-packages
+          # 既定では実行者 (リポジトリ所有者) が author になるため、bot に固定する。
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           commit-message: 'chore(deps): update package versions and hashes'
           title: 'chore(deps): update package versions and hashes'
           body: |
             Check the latest releases and refresh source hashes for packages/.
             All resulting packages were built successfully before creating this PR.
+            This PR is merged automatically once the Nix checks pass on its head commit.
           add-paths: packages/
+          # 変更がなくなったら PR を閉じてブランチを消す。
+          delete-branch: true
+
+  # GITHUB_TOKEN で作成した PR のイベント発火に依存せず、更新内容を検証する。
+  check:
+    needs: update
+    if: needs.update.outputs.sha != ''
+    uses: ./.github/workflows/check.yml
+    secrets: inherit
+    with:
+      ref: ${{ needs.update.outputs.sha }}
+
+  merge:
+    needs: [update, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the checked pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.update.outputs.number }}
+          SHA: ${{ needs.update.outputs.sha }}
+        # 検証したコミットのままのときだけマージする。
+        run: gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"
