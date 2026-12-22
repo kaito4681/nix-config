@@ -28,7 +28,8 @@ jobs:
         with:
           name: ${{ vars.CACHIX_CACHE }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: ${{ github.event_name == 'pull_request' }}
+          # Cachix に書き込むのは main のビルドだけ。
+          skipPush: ${{ github.ref != 'refs/heads/main' }}
       - name: Check Nix formatting
         run: |
           mapfile -d '' files < <(git ls-files -z '*.nix')
