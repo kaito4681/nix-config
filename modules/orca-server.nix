@@ -6,25 +6,62 @@
 }:
 
 # デスクトップアプリを介さずに Orca のランタイム (orca serve) を常駐させ，
-# スマホアプリなどから Tailscale 経由で直接つなぐ．
+# Mac の Orca (Remote Orca Servers) やスマホアプリから Tailscale 経由で直接つなぐ．
 # 公開範囲はホストのファイアウォールで Tailscale に絞る前提で全インターフェースで待ち受ける．
 let
   cfg = config.services.orca-server;
   orca = lib.getExe cfg.package;
 
-  # Orca の端末内では ORCA_* が SSH 接続側の Orca を指すため，それらを消してから
-  # このサービスのプロファイルに向けてスマホ用のペアリングコードを出す．
-  pairMobile = pkgs.writeShellApplication {
-    name = "orca-pair-mobile";
-    text = ''
-      while IFS= read -r name; do
-        unset "$name"
-      done < <(env | sed -n 's/^\(ORCA_[A-Za-z0-9_]*\)=.*/\1/p')
-      export ORCA_USER_DATA_PATH=${lib.escapeShellArg cfg.dataDir}
+  # Orca の端末内では ORCA_* が接続元の Orca を指すため，それらを消してから
+  # このサービスのプロファイルに向けてペアリング用のリンクを出す．
+  # 引数がなければこのマシンの Tailscale の IPv4 アドレスを接続先として案内する．
+  mkPair =
+    name: flags:
+    pkgs.writeShellApplication {
+      inherit name;
+      text = ''
+        while IFS= read -r var; do
+          unset "$var"
+        done < <(env | sed -n 's/^\(ORCA_[A-Za-z0-9_]*\)=.*/\1/p')
+        export ORCA_USER_DATA_PATH=${lib.escapeShellArg cfg.dataDir}
 
-      # 引数がなければこのマシンの Tailscale の IPv4 アドレスを案内する．
-      address=''${1:-$(tailscale ip -4 | head -n 1)}
-      exec ${orca} pair --mobile --address "$address" "''${@:2}"
+        address=''${1:-$(tailscale ip -4 | head -n 1)}
+        exec ${orca} pair ${flags} --address "$address" "''${@:2}"
+      '';
+    };
+
+  # Mac の Orca が SSH 接続時に起動した orcad を止め，このサービスにプロファイルを明け渡す．
+  # サービスの再試行は最大 60 秒おきで，Mac が SSH で再接続すると先を越されるため，
+  # orcad の終了を待ってからすぐにサービスを起動し直して先にプロファイルを取る．
+  takeover = pkgs.writeShellApplication {
+    name = "orca-server-takeover";
+    runtimeInputs = [ pkgs.procps ];
+    text = ''
+      pattern='/\.orca-remote/orcad-[^/]*/orcad\.js'
+      if pkill -TERM -u "$(id -u)" -f "$pattern"; then
+        for _ in $(seq 90); do
+          pgrep -u "$(id -u)" -f "$pattern" >/dev/null || break
+          sleep 1
+        done
+        if pgrep -u "$(id -u)" -f "$pattern" >/dev/null; then
+          echo "The SSH-launched Orca did not stop within 90s." >&2
+          exit 1
+        fi
+        echo "Stopped the SSH-launched Orca."
+      else
+        echo "No SSH-launched Orca is running."
+      fi
+      systemctl --user restart orca-serve.service
+      echo "Restarted orca-serve; follow it with: journalctl --user -fu orca-serve"
+    '';
+  };
+
+  # 閉じたチャットをすべてタブとして開き直す．
+  reopenChats = pkgs.writeShellApplication {
+    name = "orca-reopen-chats";
+    text = ''
+      export ORCA_USER_DATA_PATH=${lib.escapeShellArg cfg.dataDir}
+      exec ${lib.getExe pkgs.python3} -I ${./orca-reopen-chats.py} "$@"
     '';
   };
 in
@@ -43,8 +80,10 @@ in
     };
     dataDir = lib.mkOption {
       type = lib.types.str;
-      # orca-ide がアプリ外で使う既定のプロファイル．SSH 接続用の ~/.orca とは分ける．
-      default = "${config.xdg.configHome}/orca";
+      # Mac の Orca が SSH 接続で使っていたプロファイルを引き継ぎ，過去の会話も見えるようにする．
+      # 同じプロファイルを使う Orca は1つしか動けないため，Mac からは SSH ではなく
+      # Remote Orca Servers としてこのサーバにつなぐ．
+      default = "${config.home.homeDirectory}/.orca";
       description = "Orca profile directory (ORCA_USER_DATA_PATH) the server uses.";
     };
   };
@@ -52,7 +91,10 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [
       cfg.package
-      pairMobile
+      (mkPair "orca-pair-mobile" "--mobile")
+      (mkPair "orca-pair-desktop" "")
+      takeover
+      reopenChats
     ];
 
     # `orca-ide serve service install` が生成するユニットに合わせる．
