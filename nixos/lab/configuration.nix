@@ -113,7 +113,7 @@
 
     extraSetFlags = [
       "--advertise-exit-node"
-      "--advertise-routes=10.0.87.0/24,133.7.6.100/32,133.7.6.101/32,202.19.138.120/32"
+      "--advertise-routes=10.0.84.25/32,10.0.87.0/24,133.7.6.100/32,133.7.6.101/32,202.19.138.120/32"
       "--stateful-filtering=true"
       "--hostname=lab"
     ];
